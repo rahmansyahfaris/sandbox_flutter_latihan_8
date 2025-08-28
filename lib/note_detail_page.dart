@@ -1,22 +1,106 @@
+// lib/note_detail_page.dart
+
 import 'package:flutter/material.dart';
 import 'package:hsi_sandbox_latihan_4/models/note.dart';
 import 'package:hsi_sandbox_latihan_4/widgets/back_nav_button.dart';
-import 'package:hsi_sandbox_latihan_4/data/dummy_notes.dart';
+import 'package:hive/hive.dart'; // <-- NEW: import Hive
 import 'package:intl/intl.dart';
+import 'models/logged_in_user.dart';
+import 'package:uuid/uuid.dart';
 
-class NoteDetailPage extends StatelessWidget {
-  final String id;
+class NoteDetailPage extends StatefulWidget {
+  final String? id; // <-- make it nullable, null means "new note"
 
-  const NoteDetailPage({super.key, required this.id});
+  const NoteDetailPage({super.key, this.id});
+
+  @override
+  State<NoteDetailPage> createState() => _NoteDetailPageState();
+}
+
+class _NoteDetailPageState extends State<NoteDetailPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _uuid = Uuid(); // add inside your state class
+
+  // Controllers for text fields
+  final TextEditingController _titleController = TextEditingController();
+  final TextEditingController _contentController = TextEditingController();
+
+  Note? _note; // Will hold the note if editing an existing one
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNote();
+  }
+
+  void _loadNote() {
+    // If id is provided, fetch note from Hive
+    if (widget.id != null) {
+      final box = Hive.box<Note>('notesBox');
+      _note = box.get(widget.id);
+
+      if (_note != null) {
+        _titleController.text = _note!.title;
+        _contentController.text = _note!.content;
+      }
+    }
+  }
+
+  Future<void> _saveNote() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final box = Hive.box<Note>('notesBox');
+
+    if (_note == null) {
+      if (_note == null) {
+        // Create a new note
+        final newNote = Note(
+          id: _uuid.v4(), // ✅ unique id now
+          title: _titleController.text,
+          content: _contentController.text,
+          lastEdited: DateTime.now(),
+          userId: loggedInUser?.id,
+        );
+        await box.put(newNote.id, newNote);
+      }
+    } else {
+      // Update existing note
+      _note!
+        ..title = _titleController.text
+        ..content = _contentController.text
+        ..lastEdited = DateTime.now();
+      // existing note already has userId, no need to modify
+
+      await box.put(_note!.id, _note!);
+    }
+
+    if (!mounted) return;
+
+    
+
+    // ✅ Hide keyboard before popping
+    FocusScope.of(context).unfocus();
+
+    Navigator.pop(context);
+    Navigator.pop(context);
+  }
+
+  Future<void> _deleteNote() async {
+    if (_note != null) {
+      final box = Hive.box<Note>('notesBox');
+      await box.delete(_note!.id);
+    }
+
+    if (!mounted) return;
+
+    Navigator.pop(context); // Go back to list
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Dummy lookup based on id
-    final Note note = getNoteById(id);
-
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: false, // disable Flutter’s default back
+        automaticallyImplyLeading: false,
         title: const BackNavButton(),
         elevation: 0,
         bottom: const PreferredSize(
@@ -24,20 +108,43 @@ class NoteDetailPage extends StatelessWidget {
           child: Divider(height: 1, color: Color(0xFFEFEEF0)),
         ),
       ),
-      // default back arrow
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                note.title,
-                style: Theme.of(context).textTheme.headlineLarge,
-              ),
-              const SizedBox(height: 16),
-              Text(note.content, style: Theme.of(context).textTheme.bodyMedium),
-            ],
+      body: Form(
+        key: _formKey, // <-- use form to validate inputs
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // TITLE FIELD
+                TextFormField(
+                  controller: _titleController,
+                  decoration: const InputDecoration(
+                    hintText: "Add title...", // <-- grey placeholder
+                    border: InputBorder.none, // <-- no borders
+                  ),
+                  style: Theme.of(context).textTheme.headlineLarge,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return "Title cannot be empty"; // <-- validation
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // CONTENT FIELD
+                TextFormField(
+                  controller: _contentController,
+                  decoration: const InputDecoration(
+                    hintText: "Write something...",
+                    border: InputBorder.none,
+                  ),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                  maxLines: null, // <-- allow multiline
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -50,19 +157,15 @@ class NoteDetailPage extends StatelessWidget {
           ],
         ),
         child: Row(
-          // use
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            // Left: Last edited text
+            // Last edited text
             Padding(
-              // gives padding to the left only, not anywhere else so that
-              // it doesn't overpower or exceed the height of the
-              // button (Container Box Decoration in Gesture Detector)
-              // which makes the button's side stretch all the way to the
-              // whole Bottom Nav Bar's top, bottom, and right borders
               padding: const EdgeInsets.fromLTRB(16, 0, 0, 0),
               child: Text(
-                "Last edited on ${DateFormat('HH.mm').format(note.lastEdited)}",
+                _note == null
+                    ? "New note"
+                    : "Last edited on ${DateFormat('HH.mm').format(_note!.lastEdited)}",
                 style: const TextStyle(
                   fontFamily: "Inter",
                   fontWeight: FontWeight.w400,
@@ -74,7 +177,7 @@ class NoteDetailPage extends StatelessWidget {
               ),
             ),
 
-            // Right: Three-dots button
+            // Three-dots menu
             GestureDetector(
               onTap: () {
                 showModalBottomSheet(
@@ -104,8 +207,7 @@ class NoteDetailPage extends StatelessWidget {
                                   ),
                                   child: const Icon(
                                     Icons.close,
-                                    size:
-                                        12, // since your spec says ~8px, 12 fits Flutter scale
+                                    size: 12,
                                     color: Color(0xFF827D89),
                                   ),
                                 ),
@@ -113,14 +215,14 @@ class NoteDetailPage extends StatelessWidget {
                             ),
                           ],
                         ),
-                        // Mark as Finished
+                        // Mark as Finished = Save
                         ListTile(
                           leading: const Icon(
                             Icons.check,
                             color: Color(0xFF180E25),
                           ),
                           title: const Text(
-                            "Mark as Finished",
+                            "Save Note",
                             style: TextStyle(
                               fontFamily: "Inter",
                               fontWeight: FontWeight.w500,
@@ -130,19 +232,18 @@ class NoteDetailPage extends StatelessWidget {
                             ),
                           ),
                           onTap: () {
-                            Navigator.pop(context);
-                            // TODO: handle finish action
+                            _saveNote(); // <-- save on tap
                           },
                         ),
-                        // Divider Line
+                        // Divider
                         SizedBox(
                           width: 328,
                           child: Divider(
                             thickness: 1,
-                            color: const Color(0xFFEFEEF0),
+                            color: Color(0xFFEFEEF0),
                           ),
                         ),
-                        // Delete Note
+                        // Delete
                         ListTile(
                           leading: const Icon(
                             Icons.delete,
@@ -160,10 +261,10 @@ class NoteDetailPage extends StatelessWidget {
                           ),
                           onTap: () {
                             Navigator.pop(context);
-                            // TODO: handle delete action
+                            _deleteNote();
                           },
                         ),
-                        SizedBox(height: 32),
+                        const SizedBox(height: 32),
                       ],
                     );
                   },
@@ -173,11 +274,11 @@ class NoteDetailPage extends StatelessWidget {
                 width: 56,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF394675), // different background
+                  color: const Color(0xFF394675),
                   borderRadius: BorderRadius.circular(0),
                 ),
                 alignment: Alignment.center,
-                child: Icon(Icons.more_horiz, color: Colors.white),
+                child: const Icon(Icons.more_horiz, color: Colors.white),
               ),
             ),
           ],

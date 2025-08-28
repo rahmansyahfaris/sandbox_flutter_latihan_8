@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 
 class LabeledTextField extends StatelessWidget {
-  final String label; // text shown above the field
-  final String hint; // placeholder inside field
-  final bool obscureText; // true for password
+  final String label;
+  final String hint;
+  final bool obscureText;
+  final TextEditingController controller; // new
 
   const LabeledTextField({
     super.key,
     required this.label,
     required this.hint,
-    this.obscureText = false, // default not obscured
+    required this.controller, // new
+    this.obscureText = false,
   });
 
   @override
@@ -21,14 +23,15 @@ class LabeledTextField extends StatelessWidget {
           label,
           style: const TextStyle(
             fontFamily: "Inter",
-            fontWeight: FontWeight.w500, // medium
+            fontWeight: FontWeight.w500,
             fontSize: 14,
-            height: 1.4, // 140%
-            color: Color(0xFF180E25), // dark text
+            height: 1.4,
+            color: Color(0xFF180E25),
           ),
         ),
         const SizedBox(height: 8),
         TextField(
+          controller: controller, // hook it up
           obscureText: obscureText,
           decoration: InputDecoration(
             hintText: hint,

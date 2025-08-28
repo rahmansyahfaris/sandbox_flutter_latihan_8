@@ -6,7 +6,7 @@ import 'package:hsi_sandbox_latihan_4/models/note.dart';
 List<Note> getDummyNotes() {
   return [
     Note(
-      id: "note_001",
+      id: "1",
       title: "First Note",
       content:
           "This is a dummy overview of note one."
@@ -55,37 +55,37 @@ List<Note> getDummyNotes() {
       lastEdited: DateTime.now(),
     ),
     Note(
-      id: "note_002",
+      id: "2",
       title: "Second Note",
       content: "This is another dummy overview of note two.",
       lastEdited: DateTime.now(),
     ),
     Note(
-      id: "note_003",
+      id: "3",
       title: "Third Note",
       content: "Here is some more content to test wrapping...",
       lastEdited: DateTime.now(),
     ),
     Note(
-      id: "note_004",
+      id: "4",
       title: "Fourth Note",
       content: "This is just another filler note to test layout.",
       lastEdited: DateTime.now(),
     ),
     Note(
-      id: "note_005",
+      id: "5",
       title: "Fifth Note",
       content: "More dummy data for scrolling behavior.",
       lastEdited: DateTime.now(),
     ),
     Note(
-      id: "note_006",
+      id: "6",
       title: "Sixth Note",
       content: "More dummy data for scrolling behavior.",
       lastEdited: DateTime.now(),
     ),
     Note(
-      id: "note_007",
+      id: "7",
       title: "Seventh Note",
       content: "More dummy data for scrolling behavior.",
       lastEdited: DateTime.now(),
