@@ -2,7 +2,7 @@
 
 A new Flutter project.
 
-HSI Sandbox Flutter Pertemuan 6 Submission Note App UI Implementation
+HSI Sandbox Flutter Pertemuan 7
 
 ## Getting Started
 

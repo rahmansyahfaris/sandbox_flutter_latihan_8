@@ -1,12 +1,14 @@
 // lib/note_detail_page.dart
 
 import 'package:flutter/material.dart';
-import 'package:hsi_sandbox_latihan_4/models/note.dart';
-import 'package:hsi_sandbox_latihan_4/widgets/back_nav_button.dart';
-import 'package:hive/hive.dart'; // <-- NEW: import Hive
+import 'package:provider/provider.dart'; // ✅ import provider
 import 'package:intl/intl.dart';
-import 'models/logged_in_user.dart';
 import 'package:uuid/uuid.dart';
+
+import 'models/note.dart';
+import 'models/logged_in_user.dart';
+import 'widgets/back_nav_button.dart';
+import 'providers/notes_provider.dart'; // ✅ import our provider
 
 class NoteDetailPage extends StatefulWidget {
   final String? id; // <-- make it nullable, null means "new note"
@@ -34,11 +36,18 @@ class _NoteDetailPageState extends State<NoteDetailPage> {
   }
 
   void _loadNote() {
-    // If id is provided, fetch note from Hive
     if (widget.id != null) {
-      final box = Hive.box<Note>('notesBox');
-      _note = box.get(widget.id);
+      // ✅ get provider
+      final provider = Provider.of<NotesProvider>(context, listen: false);
 
+      // Try to find the note by id
+      try {
+        _note = provider.notes.firstWhere((note) => note.id == widget.id);
+      } catch (e) {
+        _note = null; // no note found
+      }
+
+      // If found, populate controllers
       if (_note != null) {
         _titleController.text = _note!.title;
         _contentController.text = _note!.content;
@@ -49,51 +58,40 @@ class _NoteDetailPageState extends State<NoteDetailPage> {
   Future<void> _saveNote() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final box = Hive.box<Note>('notesBox');
+    final provider = Provider.of<NotesProvider>(context, listen: false);
 
     if (_note == null) {
-      if (_note == null) {
-        // Create a new note
-        final newNote = Note(
-          id: _uuid.v4(), // ✅ unique id now
-          title: _titleController.text,
-          content: _contentController.text,
-          lastEdited: DateTime.now(),
-          userId: loggedInUser?.id,
-        );
-        await box.put(newNote.id, newNote);
-      }
+      // ✅ Add new note via provider
+      final newNote = Note(
+        id: _uuid.v4(),
+        title: _titleController.text,
+        content: _contentController.text,
+        lastEdited: DateTime.now(),
+        userId: loggedInUser?.id,
+      );
+      await provider.addNote(newNote);
     } else {
-      // Update existing note
+      // ✅ Update via provider
       _note!
         ..title = _titleController.text
         ..content = _contentController.text
         ..lastEdited = DateTime.now();
-      // existing note already has userId, no need to modify
-
-      await box.put(_note!.id, _note!);
+      await provider.updateNote(_note!);
     }
 
     if (!mounted) return;
-
-    
-
-    // ✅ Hide keyboard before popping
     FocusScope.of(context).unfocus();
-
-    Navigator.pop(context);
     Navigator.pop(context);
   }
 
   Future<void> _deleteNote() async {
     if (_note != null) {
-      final box = Hive.box<Note>('notesBox');
-      await box.delete(_note!.id);
+      final provider = Provider.of<NotesProvider>(context, listen: false);
+      await provider.deleteNote(_note!); // pass Note, not String
     }
 
     if (!mounted) return;
-
-    Navigator.pop(context); // Go back to list
+    Navigator.pop(context);
   }
 
   @override
