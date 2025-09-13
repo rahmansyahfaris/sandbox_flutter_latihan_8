@@ -1,22 +1,9 @@
-import 'package:hive/hive.dart';
-
-part 'note.g.dart';
-
-@HiveType(typeId: 1)
-class Note extends HiveObject {
-  @HiveField(0)
+// lib/models/note.dart
+class Note {
   String id;
-
-  @HiveField(1)
   String title;
-
-  @HiveField(2)
   String content;
-
-  @HiveField(3)
   DateTime lastEdited;
-
-  @HiveField(4)
   String? userId; // nullable for dummy data
 
   Note({
@@ -26,4 +13,23 @@ class Note extends HiveObject {
     required this.lastEdited,
     this.userId,
   });
+
+  // 👇 Factory to build from API JSON
+  factory Note.fromJson(Map<String, dynamic> json) {
+    return Note(
+      id: json['id'],
+      title: json['title'],
+      content: json['content'],
+      lastEdited: DateTime.parse(json['updated_at']),
+      userId: json['user_id'],
+    );
+  }
+
+  // 👇 Convert to JSON for API requests
+  Map<String, dynamic> toJson() {
+    return {
+      'title': title,
+      'content': content,
+    };
+  }
 }

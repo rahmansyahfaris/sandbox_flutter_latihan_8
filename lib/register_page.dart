@@ -1,9 +1,8 @@
+// lib/register_page.dart
 import 'package:flutter/material.dart';
-import 'package:hive_flutter/hive_flutter.dart';
-import 'package:uuid/uuid.dart';
 import 'package:hsi_sandbox_latihan_4/widgets/back_nav_button.dart';
 import 'package:hsi_sandbox_latihan_4/widgets/labeled_text_field.dart';
-import 'models/user.dart';
+import 'services/auth_service.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -17,6 +16,8 @@ class _RegisterPageState extends State<RegisterPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
+  bool _isLoading = false; // ✅ To show loading while request is in progress
+
   @override
   void dispose() {
     _fullNameController.dispose();
@@ -25,7 +26,8 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
-  void _register() async {
+  /// Function to register the user using API
+  Future<void> _register() async {
     final fullName = _fullNameController.text.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text;
@@ -37,52 +39,62 @@ class _RegisterPageState extends State<RegisterPage> {
       return;
     }
 
-    final usersBox = Hive.box<User>('usersBox');
+    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    if (!emailRegex.hasMatch(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please enter a valid email address")),
+      );
+      return;
+    }
 
-    // Check for duplicate email
-    User? existingUser;
-    for (var user in usersBox.values) {
-      if (user.email == email) {
-        existingUser = user;
-        break;
+    setState(() => _isLoading = true);
+
+    try {
+      final result = await AuthService.register(
+        name: fullName,
+        email: email,
+        password: password,
+      );
+
+      if (!mounted) return;
+
+      final statusCode = result['statusCode'];
+      final data = result['data'];
+
+      if (statusCode == 200) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              data['meta']?['message'] ?? 'Registration successful',
+            ),
+          ),
+        );
+        Navigator.pop(context); // Go back to login page
+      } else if (statusCode == 422) {
+        String errorMessage = 'Registration failed';
+        if (data['data']?['email'] != null &&
+            data['data']['email'].isNotEmpty) {
+          errorMessage = data['data']['email'][0];
+        }
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(errorMessage)));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Error: ${data['meta']?['message'] ?? 'Unknown error'}',
+            ),
+          ),
+        );
       }
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error: $e')));
+    } finally {
+      setState(() => _isLoading = false);
     }
-
-    if (existingUser != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Email is already registered")),
-      );
-      return;
-    }
-
-    if (existingUser != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Email is already registered")),
-      );
-      return;
-    }
-
-    // Generate unique ID
-    final id = const Uuid().v4();
-
-    // Create new user object
-    final newUser = User(
-      id: id,
-      fullName: fullName,
-      email: email,
-      password: password,
-    );
-
-    // Save to Hive
-    await usersBox.put(id, newUser);
-
-    if (!mounted) return; // <- guard check
-
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text("Registration successful")));
-
-    Navigator.pop(context); // go back to login
   }
 
   @override
@@ -110,7 +122,6 @@ class _RegisterPageState extends State<RegisterPage> {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 32),
-
             LabeledTextField(
               label: "Full Name",
               hint: "Example: John Doe",
@@ -129,13 +140,25 @@ class _RegisterPageState extends State<RegisterPage> {
               obscureText: true,
               controller: _passwordController,
             ),
-
             const SizedBox(height: 56),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _register,
-                child: const Text("Register"),
+                onPressed:
+                    _isLoading
+                        ? null
+                        : _register, // Disable button while loading
+                child:
+                    _isLoading
+                        ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                        : const Text("Register"),
               ),
             ),
           ],

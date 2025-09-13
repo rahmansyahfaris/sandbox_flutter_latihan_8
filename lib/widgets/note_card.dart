@@ -1,3 +1,4 @@
+// lib/widgets/note_card.dart
 import 'package:flutter/material.dart';
 import 'package:hsi_sandbox_latihan_4/note_detail_page.dart';
 import '../models/note.dart';

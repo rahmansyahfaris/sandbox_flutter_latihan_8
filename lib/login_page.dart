@@ -1,10 +1,9 @@
+// lib/login_page.dart
 import 'package:flutter/material.dart';
 import 'package:hsi_sandbox_latihan_4/widgets/labeled_text_field.dart';
 import 'note_list_page.dart';
 import 'register_page.dart';
-import 'package:hive_flutter/hive_flutter.dart';
-import 'models/logged_in_user.dart';
-import 'models/user.dart';
+import 'services/auth_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -16,6 +15,8 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -59,58 +60,86 @@ class _LoginPageState extends State<LoginPage> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () async {
-                  final email = _emailController.text.trim();
-                  final password = _passwordController.text;
+                onPressed:
+                    _isLoading
+                        ? null
+                        : () async {
+                          final email = _emailController.text.trim();
+                          final password = _passwordController.text;
 
-                  if (email.isEmpty || password.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text("Please enter email and password"),
-                      ),
-                    );
-                    return;
-                  }
+                          if (email.isEmpty || password.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  "Please enter email and password",
+                                ),
+                              ),
+                            );
+                            return;
+                          }
 
-                  final usersBox = Hive.box<User>('usersBox');
+                          setState(() => _isLoading = true);
+                          try {
+                            final result = await AuthService.login(
+                              email: email,
+                              password: password,
+                            );
+                            final statusCode = result['statusCode'];
+                            final data = result['data'];
 
-                  // Find user with matching email
-                  User? foundUser;
-                  for (var user in usersBox.values) {
-                    if (user.email == email) {
-                      foundUser = user;
-                      break;
-                    }
-                  }
+                            if (!mounted) return;
 
-                  if (foundUser == null) {
-                    // No user with that email
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("User not registered")),
-                    );
-                    return;
-                  }
+                            if (statusCode == 200) {
+                              debugPrint("Login response: $data");
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    data['meta']?['message'] ??
+                                        'Login successful',
+                                  ),
+                                ),
+                              );
 
-                  if (foundUser.password != password) {
-                    // Wrong password
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("Incorrect password")),
-                    );
-                    return;
-                  }
+                              // 👇 Add this line to check if token is stored
+                              final token = await AuthService.getToken();
+                              debugPrint("Stored token: $token");
 
-                  if (foundUser.password == password) {
-                    // ✅ store the logged in user
-                    loggedInUser = foundUser;
-
-                    // ✅ go to notes page (keep back button so you can return to login if you want)
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const NoteListPage()),
-                    );
-                  }
-                },
-                child: const Text("Login"),
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const NoteListPage(),
+                                ),
+                              );
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    data['meta']?['message'] ??
+                                        'Login failed, try again',
+                                  ),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Error: $e')),
+                            );
+                          } finally {
+                            if (mounted) setState(() => _isLoading = false);
+                          }
+                        },
+                child:
+                    _isLoading
+                        ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                        : const Text("Login"),
               ),
             ),
             const SizedBox(height: 16),

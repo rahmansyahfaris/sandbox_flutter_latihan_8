@@ -3,10 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart'; // ✅ import provider
 import 'package:intl/intl.dart';
-import 'package:uuid/uuid.dart';
-
 import 'models/note.dart';
-import 'models/logged_in_user.dart';
 import 'widgets/back_nav_button.dart';
 import 'providers/notes_provider.dart'; // ✅ import our provider
 
@@ -19,9 +16,9 @@ class NoteDetailPage extends StatefulWidget {
   State<NoteDetailPage> createState() => _NoteDetailPageState();
 }
 
+
 class _NoteDetailPageState extends State<NoteDetailPage> {
   final _formKey = GlobalKey<FormState>();
-  final _uuid = Uuid(); // add inside your state class
 
   // Controllers for text fields
   final TextEditingController _titleController = TextEditingController();
@@ -56,26 +53,27 @@ class _NoteDetailPageState extends State<NoteDetailPage> {
   }
 
   Future<void> _saveNote() async {
+    debugPrint("Saving note. Existing note? ${_note != null}");
     if (!_formKey.currentState!.validate()) return;
 
     final provider = Provider.of<NotesProvider>(context, listen: false);
 
     if (_note == null) {
-      // ✅ Add new note via provider
       final newNote = Note(
-        id: _uuid.v4(),
+        id: "", // placeholder, server will give real id
         title: _titleController.text,
         content: _contentController.text,
         lastEdited: DateTime.now(),
-        userId: loggedInUser?.id,
+        userId: null, // or "" if your API requires a string
       );
+      debugPrint("Creating new note: ${newNote.title}");
       await provider.addNote(newNote);
     } else {
-      // ✅ Update via provider
       _note!
         ..title = _titleController.text
         ..content = _contentController.text
         ..lastEdited = DateTime.now();
+      debugPrint("Updating note: ${_note!.id}");
       await provider.updateNote(_note!);
     }
 
@@ -163,7 +161,7 @@ class _NoteDetailPageState extends State<NoteDetailPage> {
               child: Text(
                 _note == null
                     ? "New note"
-                    : "Last edited on ${DateFormat('HH.mm').format(_note!.lastEdited)}",
+                    : "Last edited on ${DateFormat('HH.mm').format(_note!.lastEdited.toLocal())}",
                 style: const TextStyle(
                   fontFamily: "Inter",
                   fontWeight: FontWeight.w400,

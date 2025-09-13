@@ -1,3 +1,4 @@
+// lib/models/user.dart
 import 'package:hive/hive.dart';
 
 part 'user.g.dart';
